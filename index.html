@@ -2670,10 +2670,12 @@ function openEmailPreview(to, subject, body, isQuote, plainTextBody, cc) {
   // Populate overlay
   document.getElementById("previewTo").textContent      = "To: " + to;
   document.getElementById("previewSubject").textContent = "Subject: " + subject;
-  // Cc starts empty for free typing; Bcc empty. Populate the valuer picker.
+  // Pre-fill Cc with any addresses passed in (e.g. additional client emails,
+  // valuations inbox); otherwise empty for free typing. Bcc empty. Populate picker.
   const ccInput  = document.getElementById("previewCcInput");
   const bccInput = document.getElementById("previewBccInput");
-  if (ccInput)  ccInput.value  = "";
+  const ccPrefill = Array.isArray(cc) ? cc.filter(Boolean).join(", ") : (cc || "");
+  if (ccInput)  ccInput.value  = ccPrefill;
   if (bccInput) bccInput.value = "";
   populateCcValuerDropdown();
   document.getElementById("previewStatus").style.display = "none";
@@ -3029,8 +3031,10 @@ function openQuoteEmail() {
     buildSignatureHTML()
   );
 
-  // Open preview window for valuer to review before sending (HTML sent, plain text is the fallback)
-  openEmailPreview(clientEmail, subject, quoteHtml, true, finalText);
+  // Open preview window for valuer to review before sending (HTML sent, plain text is the fallback).
+  // Any additional client emails are pre-filled into the Cc so they receive the quote too.
+  const extraEmails = getAdditionalClientEmails().filter(e => e.toLowerCase() !== clientEmail.toLowerCase());
+  openEmailPreview(clientEmail, subject, quoteHtml, true, finalText, extraEmails);
 }
 
 
@@ -3345,6 +3349,10 @@ function resetForm() {
   // Reset all select dropdowns to their first option
   document.querySelectorAll("select").forEach(el => el.selectedIndex = 0);
 
+  // Clear any additional client emails
+  const emailExtras = document.getElementById('c_email_extras');
+  if (emailExtras) emailExtras.innerHTML = '';
+
   // Reset delivery displays and clear any extra recipients
   ["toe","rpt","inv"].forEach(f => {
     // Clear extra recipient divs
@@ -3581,6 +3589,32 @@ function addDeliveryRecipient(field) {
   container.appendChild(div);
 }
 
+// ── ADDITIONAL CLIENT EMAILS ─────────────────────────────
+// Extra email addresses entered under Client details. These are added to the
+// Cc of the quote email so everyone on the client side receives the proposal.
+function addClientEmail(value) {
+  const container = document.getElementById('c_email_extras');
+  if (!container) return;
+  const div = document.createElement('div');
+  div.style.cssText = 'display:flex;gap:6px;align-items:center;margin-top:6px;';
+  div.innerHTML =
+    '<input type="email" class="c_email_extra" placeholder="Additional email address" style="flex:1;width:100%;"/>' +
+    '<button type="button" onclick="this.parentElement.remove()" title="Remove" style="background:none;border:none;color:var(--grey);font-size:18px;cursor:pointer;line-height:1;padding:0 4px;">×</button>';
+  container.appendChild(div);
+  const input = div.querySelector('input');
+  if (value) input.value = value;
+  return input;
+}
+// Returns the trimmed, valid additional client emails (duplicates and blanks removed).
+function getAdditionalClientEmails() {
+  const out = [];
+  document.querySelectorAll('#c_email_extras .c_email_extra').forEach(el => {
+    const v = (el.value || '').trim();
+    if (v && isValidEmail(v) && !out.some(e => e.toLowerCase() === v.toLowerCase())) out.push(v);
+  });
+  return out;
+}
+
 // ── REPORT TO QUICK FILL ─────────────────────────────────
 function fillReportTo(val) {
   if (!val) return;
@@ -3676,6 +3710,10 @@ function saveDraft() {
     data['_extras_' + f] = recipients;
   });
 
+  // Save additional client emails
+  data['_clientEmails'] = Array.from(document.querySelectorAll('#c_email_extras .c_email_extra'))
+    .map(el => (el.value || '').trim()).filter(Boolean);
+
   const drafts = getAllDrafts();
   const now = new Date();
   const label = prop + ' — ' + now.toLocaleDateString('en-NZ', {day:'numeric',month:'short',year:'numeric'}) + ' ' + now.toLocaleTimeString('en-NZ', {hour:'2-digit',minute:'2-digit'});
@@ -3706,6 +3744,8 @@ function loadDraft(id) {
     const container = document.getElementById('c_' + f + '_extras');
     if (container) container.innerHTML = '';
   });
+  const emailBox = document.getElementById('c_email_extras');
+  if (emailBox) emailBox.innerHTML = '';
 
   // Restore values
   Object.keys(draft.data).forEach(id => {
@@ -3738,6 +3778,9 @@ function loadDraft(id) {
       if (inputs[1]) inputs[1].value = r.email || '';
     });
   });
+
+  // Restore additional client emails
+  (draft.data['_clientEmails'] || []).forEach(em => addClientEmail(em));
 
   calcFee();
   closeDraftPanel();
@@ -3837,6 +3880,9 @@ function collectFormData() {
     });
     data['_extras_' + f] = recipients;
   });
+  // Save additional client emails
+  data['_clientEmails'] = Array.from(document.querySelectorAll('#c_email_extras .c_email_extra'))
+    .map(el => (el.value || '').trim()).filter(Boolean);
   return data;
 }
 
@@ -3872,6 +3918,10 @@ function applyFormData(data) {
       if (inputs[1]) inputs[1].value = r.email || '';
     });
   });
+  // Restore additional client emails
+  const emailBox = document.getElementById('c_email_extras');
+  if (emailBox) emailBox.innerHTML = '';
+  (data['_clientEmails'] || []).forEach(em => addClientEmail(em));
   if (typeof refreshDeliveryDisplays === 'function') refreshDeliveryDisplays();
   calcFee();
 }
@@ -4126,7 +4176,12 @@ resetForm = function() {
         <div class="section-body">
           <div class="row2">
             <div class="field"><label>Client Name</label><input type="text" id="c_client_name" placeholder=""/></div>
-            <div class="field"><label>Email Address</label><input type="text" id="c_email" placeholder=""/></div>
+            <div class="field">
+              <label>Email Address</label>
+              <input type="text" id="c_email" placeholder=""/>
+              <div id="c_email_extras"></div>
+              <button type="button" onclick="addClientEmail()" style="margin-top:6px;background:none;border:none;color:var(--navy);font-size:12px;font-weight:700;cursor:pointer;padding:0;">+ Add another email</button>
+            </div>
           </div>
           <div class="row2">
             <div class="field"><label>Phone</label><input type="text" id="c_client_phone" placeholder=""/></div>
