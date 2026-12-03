@@ -945,7 +945,7 @@ async function saveJobToSharePoint() {
       ClientPhone:      v('c_client_phone'),
       ClientAddress:    v('c_client_addr'),
       Borrower:         v('c_borrower'),
-      IntendedUser:     (typeof getIntendedUser === 'function' ? getIntendedUser() : ''),
+      IntendedUser:     v('c_report_name'),
       LegalDescription: v('c_legal_desc'),
       TitleNo:          v('c_title_no'),
       Area:             v('c_area'),
@@ -1936,8 +1936,7 @@ Address: ${document.getElementById("c_client_addr").value||"—"}
 Borrower: ${document.getElementById("c_borrower").value||"—"}
 Email: ${document.getElementById("c_email").value||"—"}
 
-REPORT ADDRESSED TO: ${document.getElementById("c_report_name").value||"—"} | ${document.getElementById("c_report_addr").value||"—"}
-INTENDED USER: ${getIntendedUser()||"—"}
+REPORT ADDRESSED TO (Intended User): ${document.getElementById("c_report_name").value||"—"} | ${document.getElementById("c_report_addr").value||"—"}
 
 TERMS OF ENGAGEMENT: ${document.getElementById("c_toe_sel")?.value === "other" ? document.getElementById("c_toe_name")?.value||"—" : document.getElementById("c_client_name")?.value||"—"}
 Appointment: ${document.getElementById("c_appt_name").value||"—"} | Ph: ${document.getElementById("c_appt_phone").value||"—"} | ${(document.getElementById("c_appt_date").value ? new Date(document.getElementById("c_appt_date").value).toLocaleDateString('en-NZ',{weekday:'short',day:'numeric',month:'short',year:'numeric'}) + (document.getElementById("c_appt_time").value ? ' at ' + document.getElementById("c_appt_time").value : '') : "—")}
@@ -2289,9 +2288,8 @@ Email:                ${email}
 
 REPORT ADDRESSED TO
 ─────────────────────────────────────
-Name:                 ${reptNm}
+Intended User:        ${reptNm}
 Address:              ${reptAd}
-Intended User:        ${getIntendedUser()||"—"}
 
 TERMS OF ENGAGEMENT
 ─────────────────────────────────────
@@ -2405,7 +2403,7 @@ function buildEmailHTML() {
     + sec('Purpose of Valuation', [row(purposeLabel||'Purpose',purposeBlurb), addlLabel?row(addlLabel,addlBlurb):''])
     + sec('Instructor', [row('Name',instNm),row('Phone',instPh)])
     + sec('Client', [row('Name',client),row('Email',clientEm),row('Phone',clientPh),row('Borrower',borrower),row('Address',clientAd)])
-    + sec('Terms, Report & Invoice Delivery', [row('Terms of Engagement',fmtD(toeD)),row('Report To',fmtD(rptD)),row('Invoice To',fmtD(invD)),row('Intended User',getIntendedUser())])
+    + sec('Terms, Report & Invoice Delivery', [row('Terms of Engagement',fmtD(toeD)),row('Report To',fmtD(rptD)),row('Invoice To',fmtD(invD))])
     + ((apptNm||apptStr) ? sec('Appointment',[row('Contact',apptNm),row('Phone',apptPh),row('Date & Time',apptStr)]) : '')
     + ((f1||f2) ? '<div style="margin-bottom:20px;"><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:'+B+';border-bottom:2px solid '+B+';padding-bottom:5px;margin-bottom:10px;">Valuation Fee</div><table style="width:100%;border-collapse:collapse;">'
     + (f1?'<tr><td style="padding:5px 0;font-size:12px;font-weight:600;color:#6b7280;width:170px;">'+(purposeLabel||'Valuation Fee')+'</td><td style="padding:5px 0;font-size:12px;color:#1a1a2e;text-align:right;width:16px;">$</td><td style="padding:5px 0;font-size:12px;font-weight:700;color:#1a1a2e;text-align:right;width:80px;">'+fmtMoney(f1)+'</td><td style="padding:5px 0;font-size:11px;color:#9ca3af;padding-left:8px;">excl. GST</td></tr>':'')
@@ -3218,9 +3216,8 @@ function printForm() {
       ])}
 
       ${section(4, 'Report Addressed To', [
-        row('Name', v('c_report_name')),
-        row('Address', v('c_report_addr')),
-        row('Intended User', getIntendedUser())
+        row('Intended User', v('c_report_name')),
+        row('Address', v('c_report_addr'))
       ])}
 
       ${section(5, 'Appointment', [
@@ -3370,11 +3367,6 @@ function resetForm() {
   // Clear any additional client emails
   const emailExtras = document.getElementById('c_email_extras');
   if (emailExtras) emailExtras.innerHTML = '';
-
-  // Reset Intended User back to "Same as Report To"
-  const iuName = document.getElementById('c_iu_name');
-  if (iuName) iuName.value = '';
-  if (typeof handleIntendedUser === 'function') handleIntendedUser('report');
 
   // Reset delivery displays and clear any extra recipients
   ["toe","rpt","inv"].forEach(f => {
@@ -3567,46 +3559,6 @@ window.addEventListener('load', function() {
   setTimeout(refreshDeliveryDisplays, 100);
 });
 
-// ── INTENDED USER (IVS 2025) ─────────────────────────────
-// The Intended User defaults to the "Address Report To" name; choosing
-// "Other" lets the valuer name a different party entitled to rely.
-function handleIntendedUser(val) {
-  const display = document.getElementById('c_iu_display');
-  const other   = document.getElementById('c_iu_other');
-  if (!display || !other) return;
-  if (val === 'other') {
-    display.style.display = 'none';
-    other.style.display   = 'block';
-    const inp = document.getElementById('c_iu_name');
-    if (inp && document.activeElement !== inp) inp.focus();
-  } else {
-    other.style.display   = 'none';
-    display.style.display = 'block';
-    refreshIntendedUserDisplay();
-  }
-}
-// Keep the "Same as Report To" display box showing the current Report To name.
-function refreshIntendedUserDisplay() {
-  const sel  = document.getElementById('c_iu_sel');
-  const disp = document.getElementById('c_iu_display_name');
-  if (!sel || !disp || sel.value === 'other') return;
-  const name = (document.getElementById('c_report_name')?.value || '').trim();
-  disp.textContent     = name || '— enter Report Addressed To name above —';
-  disp.style.fontStyle = name ? 'normal' : 'italic';
-  disp.style.color     = name ? 'var(--black)' : 'var(--grey,#888)';
-}
-// The effective Intended User, for the generated instruction and records.
-function getIntendedUser() {
-  const sel = document.getElementById('c_iu_sel');
-  if (!sel || sel.value !== 'other') return (document.getElementById('c_report_name')?.value || '').trim();
-  return (document.getElementById('c_iu_name')?.value || '').trim();
-}
-// When in "Same as Report To" mode, mirror the Report To name live.
-document.addEventListener('input', function(e) {
-  if (e.target && e.target.id === 'c_report_name') refreshIntendedUserDisplay();
-});
-window.addEventListener('load', function() { setTimeout(refreshIntendedUserDisplay, 120); });
-
 // ── ACCESSIBILITY: make .check-item chips keyboard-operable ──
 // The chips are <div onclick> elements; expose them as buttons and let
 // Enter/Space activate them so the form is usable without a mouse.
@@ -3691,7 +3643,6 @@ function fillReportTo(val) {
   }
   // Reset preset dropdown
   document.getElementById('c_report_preset').value = '';
-  if (typeof refreshIntendedUserDisplay === 'function') refreshIntendedUserDisplay();
 }
 
 // ── TERMS OF ENGAGEMENT EMAIL HELPERS ────────────────────
@@ -3846,8 +3797,6 @@ function loadDraft(id) {
   // Restore additional client emails
   (draft.data['_clientEmails'] || []).forEach(em => addClientEmail(em));
 
-  const iuSel = document.getElementById('c_iu_sel');
-  if (iuSel && typeof handleIntendedUser === 'function') handleIntendedUser(iuSel.value);
 
   calcFee();
   closeDraftPanel();
@@ -3990,8 +3939,6 @@ function applyFormData(data) {
   if (emailBox) emailBox.innerHTML = '';
   (data['_clientEmails'] || []).forEach(em => addClientEmail(em));
   if (typeof refreshDeliveryDisplays === 'function') refreshDeliveryDisplays();
-  const iuSel = document.getElementById('c_iu_sel');
-  if (iuSel && typeof handleIntendedUser === 'function') handleIntendedUser(iuSel.value);
   calcFee();
 }
 
@@ -4286,36 +4233,13 @@ resetForm = function() {
               </optgroup>
             </select>
           </div>
-          <div class="field"><label>Name</label><input type="text" id="c_report_name" placeholder=""/></div>
+          <div class="field"><label>Intended User</label><input type="text" id="c_report_name" placeholder=""/></div>
           <div class="field"><label>Address</label><input type="text" id="c_report_addr" placeholder=""/></div>
         </div>
       </div>
 
       <div class="section">
-        <div class="section-head"><div class="section-num">5</div><h3>Intended User</h3></div>
-        <div class="section-body">
-          <p style="font-size:12px;color:var(--grey);margin:0 0 10px;line-height:1.5;">The party (other than the Client) entitled to rely on the valuation for the stated purpose (IVS 2025). For mortgage lending this is generally the Lender. Receiving a copy of the report does not, of itself, make a party an Intended User.</p>
-          <div class="field">
-            <label style="font-weight:800;color:var(--navy);">Intended User</label>
-            <select id="c_iu_sel" onchange="handleIntendedUser(this.value)" onclick="handleIntendedUser(this.value)" style="margin-top:4px;">
-              <option value="report" selected>Same as Report Addressed To</option>
-              <option value="other">Other — enter name</option>
-            </select>
-            <div id="c_iu_display" style="margin-top:4px;">
-              <div style="padding:7px 10px;background:rgba(125,166,212,0.07);border:1.5px solid var(--border);border-radius:7px;font-size:13px;min-height:34px;">
-                <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--navy);margin-bottom:2px;">Name</div>
-                <div id="c_iu_display_name" style="color:var(--grey);font-style:italic;">—</div>
-              </div>
-            </div>
-            <div id="c_iu_other" style="display:none;margin-top:6px;">
-              <div class="field" style="margin:0;"><label>Name</label><input type="text" id="c_iu_name" placeholder=""/></div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="section">
-        <div class="section-head"><div class="section-num">6</div><h3>Terms, Report &amp; Invoice Delivery</h3></div>
+        <div class="section-head"><div class="section-num">5</div><h3>Terms, Report &amp; Invoice Delivery</h3></div>
         <div class="section-body">
 
           <!-- Terms of Engagement sent to -->
@@ -4417,7 +4341,7 @@ resetForm = function() {
       </div>
 
             <div class="section">
-        <div class="section-head"><div class="section-num">7</div><h3>Appointment</h3></div>
+        <div class="section-head"><div class="section-num">6</div><h3>Appointment</h3></div>
         <div class="section-body">
           <div class="row3">
             <div class="field"><label>Name</label><input type="text" id="c_appt_name" placeholder="Contact for access"/></div>
@@ -4433,7 +4357,7 @@ resetForm = function() {
       </div>
 
       <div class="section">
-        <div class="section-head"><div class="section-num">8</div><h3>Instruction Date &amp; Allocation</h3></div>
+        <div class="section-head"><div class="section-num">7</div><h3>Instruction Date &amp; Allocation</h3></div>
         <div class="section-body">
           <div class="row2">
             <div class="field"><label>Instruction Date</label><input type="date" id="c_inst_date"/></div>
@@ -4489,7 +4413,7 @@ resetForm = function() {
       </div>
 
       <div class="section">
-        <div class="section-head"><div class="section-num">9</div><h3>Valuation Due Date</h3></div>
+        <div class="section-head"><div class="section-num">8</div><h3>Valuation Due Date</h3></div>
         <div class="section-body">
           <div class="row2">
             <div class="field"><label>Valuation Due Date</label><input type="date" id="c_due_date"/></div>
@@ -4499,7 +4423,7 @@ resetForm = function() {
       </div>
 
       <div class="section">
-        <div class="section-head"><div class="section-num">10</div><h3>Property Type</h3></div>
+        <div class="section-head"><div class="section-num">9</div><h3>Property Type</h3></div>
         <div class="section-body">
           <div class="check-grid" id="propTypeGrid">
             <div class="check-item checked" onclick="selectPropType(this)">Residential</div>
@@ -4518,7 +4442,7 @@ resetForm = function() {
       </div>
 
       <div class="section">
-        <div class="section-head"><div class="section-num">11</div><h3>Purpose of Valuation</h3></div>
+        <div class="section-head"><div class="section-num">10</div><h3>Purpose of Valuation</h3></div>
         <div class="section-body">
           <div class="check-grid" id="purposeGrid">
             <div class="check-item checked" onclick="togglePurpose(this)" data-full="To provide a valuation of the property for Mortgage Security purposes">CMV for Mortgage</div>
@@ -4556,7 +4480,7 @@ resetForm = function() {
 
 
       <div class="section">
-        <div class="section-head"><div class="section-num">12</div><h3>Additional Instruction</h3></div>
+        <div class="section-head"><div class="section-num">11</div><h3>Additional Instruction</h3></div>
         <div class="section-body">
           <div style="margin-bottom:10px;">
             <label for="c_is_additional" style="display:flex;align-items:center;gap:14px;padding:14px 18px;background:rgba(125,166,212,0.1);border:2px solid rgba(125,166,212,0.4);border-radius:10px;cursor:pointer;user-select:none;" onmouseover="this.style.background='rgba(125,166,212,0.18)'" onmouseout="this.style.background='rgba(125,166,212,0.1)'">
@@ -4606,14 +4530,14 @@ resetForm = function() {
         </div>
       </div>
       <div class="section">
-        <div class="section-head"><div class="section-num">13</div><h3>Valuation Notes</h3></div>
+        <div class="section-head"><div class="section-num">12</div><h3>Valuation Notes</h3></div>
         <div class="section-body">
           <div class="field"><label>Notes</label><textarea id="c_valn_notes" placeholder="Special instructions, access details, urgency, consented improvements, known issues…" style="min-height:90px;"></textarea></div>
         </div>
       </div>
 
       <div class="section">
-        <div class="section-head"><div class="section-num">14</div><h3>Council Rates &amp; Rating Valuation</h3></div>
+        <div class="section-head"><div class="section-num">13</div><h3>Council Rates &amp; Rating Valuation</h3></div>
         <div class="section-body">
           <div class="rating-grid">
             <span class="rating-label">Land Value</span>
@@ -4631,7 +4555,7 @@ resetForm = function() {
       </div>
 
       <div class="section">
-        <div class="section-head"><div class="section-num">15</div><h3>Other Costs</h3></div>
+        <div class="section-head"><div class="section-num">14</div><h3>Other Costs</h3></div>
         <div class="section-body">
           <div class="row2">
             <div class="field"><label>Council File Purchased?</label><select id="c_council_file"><option value="No">No</option><option value="Yes">Yes</option></select></div>
