@@ -44,6 +44,7 @@ $columns = [ordered]@{
     ClientPhone      = "Text"
     ClientAddress    = "Text"
     Borrower         = "Text"
+    IntendedUser     = "Text"
     LegalDescription = "Note"
     TitleNo          = "Text"
     Area             = "Text"

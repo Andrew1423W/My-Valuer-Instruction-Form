@@ -59,6 +59,7 @@ and all columns in one go (and is safe to re-run).
 | ClientPhone        | Single line     |
 | ClientAddress      | Single line     |
 | Borrower           | Single line     |
+| IntendedUser       | Single line     |
 | LegalDescription   | **Multi-line**  |
 | TitleNo            | Single line     |
 | Area               | Single line     |
