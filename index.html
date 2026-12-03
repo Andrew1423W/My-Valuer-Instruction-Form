@@ -1946,7 +1946,7 @@ FEES: Market Report: $${f1.toFixed(2)} excl GST | Insurance: $${f2.toFixed(2)} e
 Council File: ${document.getElementById("c_council_file").value} | Mileage: ${document.getElementById("c_mileage").value||"0"} km
 
 PROPERTY TYPE: ${getChecked("propTypeGrid")||"Not selected"}
-PURPOSE: ${getChecked("purposeGrid")||"Not selected"}
+INTENDED USE: ${getChecked("purposeGrid")||"Not selected"}
 
 VALUATION NOTES: ${document.getElementById("c_valn_notes").value||"None"}
 
@@ -2016,7 +2016,7 @@ Email: ${document.getElementById("c_email").value||"—"}
 Appointment: ${document.getElementById("c_appt_name").value||"—"} | ${document.getElementById("c_appt_phone").value||"—"} | ${(document.getElementById("c_appt_date").value ? new Date(document.getElementById("c_appt_date").value).toLocaleDateString('en-NZ',{weekday:'short',day:'numeric',month:'short',year:'numeric'}) + (document.getElementById("c_appt_time").value ? ' at ' + document.getElementById("c_appt_time").value : '') : "—")}
 Due Date: ${document.getElementById("c_due_date").value||"—"}
 Property Type: ${document.querySelector("#propTypeGrid .check-item.checked")?.textContent||"—"}
-Purpose: ${document.querySelector("#purposeGrid .check-item.checked")?.textContent||"—"}
+Intended Use: ${document.querySelector("#purposeGrid .check-item.checked")?.textContent||"—"}
 Market Report Fee: $${f1.toFixed(2)} excl GST
 Insurance Fee: $${f2.toFixed(2)} excl GST
 Total incl GST: $${total}
@@ -2036,7 +2036,7 @@ function validateForm() {
     problems.push("Property Address is required.");
   }
   if (!document.querySelector("#purposeGrid .check-item.checked")) {
-    problems.push("Select a Purpose of Valuation.");
+    problems.push("Select an Intended Use of Report.");
   }
   // Any email field that has been filled in must be a valid address.
   [["c_email", "Client email"],
@@ -2299,7 +2299,7 @@ Invoice To:           ${fmtD(invD)}
 Appointment:          ${apptNm} | ${apptPh} | ${apptDay}
 Valuation Due:        ${dueDate}
 
-PURPOSE OF VALUATION
+INTENDED USE OF REPORT
 ─────────────────────────────────────
 ${purpose}
 
@@ -2400,7 +2400,7 @@ function buildEmailHTML() {
     + '</div></div>'
     + (dueDate ? '<div style="background:#b91c1c;border-radius:8px;padding:12px 18px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;"><div><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:rgba(255,255,255,0.7);">Valuation Due Date</div><div style="font-size:18px;font-weight:800;color:#fff;margin-top:2px;">'+dueDate+'</div></div><div style="text-align:right;"><div style="color:rgba(255,255,255,0.6);font-size:11px;">Allocated To</div><div style="color:#fff;font-weight:700;font-size:13px;">'+(alloc||'—')+'</div></div></div>' : '')
     + sec('Job Reference', [row('Instruction Date',instDate),row('Taken By',takenBy),row('VOS Order No.',vos)])
-    + sec('Purpose of Valuation', [row(purposeLabel||'Purpose',purposeBlurb), addlLabel?row(addlLabel,addlBlurb):''])
+    + sec('Intended Use of Report', [row(purposeLabel||'Purpose',purposeBlurb), addlLabel?row(addlLabel,addlBlurb):''])
     + sec('Instructor', [row('Name',instNm),row('Phone',instPh)])
     + sec('Client', [row('Name',client),row('Email',clientEm),row('Phone',clientPh),row('Borrower',borrower),row('Address',clientAd)])
     + sec('Terms, Report & Invoice Delivery', [row('Terms of Engagement',fmtD(toeD)),row('Report To',fmtD(rptD)),row('Invoice To',fmtD(invD))])
@@ -2526,7 +2526,7 @@ function buildEmailPlain() {
 
   // PURPOSE
   lines.push(div);
-  lines.push('PURPOSE OF VALUATION');
+  lines.push('INTENDED USE OF REPORT');
   lines.push(div);
   if (purposeLabel) lines.push(pad(purposeLabel, purposeBlurb));
   if (addlLabel)    lines.push(pad(addlLabel, addlBlurb));
@@ -3249,7 +3249,7 @@ function printForm() {
           purposeRows += '<tr><td style="padding:5px 10px;font-weight:600;color:#444;font-size:9.5pt;border-bottom:1px solid #eef2f8;">' + addlLabel + '</td><td style="padding:5px 10px;font-size:9.5pt;color:#1a1a2e;border-bottom:1px solid #eef2f8;">' + addlBlurbVal + '</td></tr>';
         }
 
-        return '<div style="break-inside:avoid;margin-bottom:14px;"><div style="background:#fff;color:#1a1a2e;padding:5px 12px;border-radius:4px 4px 0 0;display:flex;align-items:center;gap:8px;border-bottom:2px solid #1a1a2e;"><span style="font-size:9pt;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;">Property Type &amp; Purpose</span></div><table style="width:100%;border-collapse:collapse;border-top:none;border-bottom:1.5px solid #1a1a2e;border-radius:0;">' +
+        return '<div style="break-inside:avoid;margin-bottom:14px;"><div style="background:#fff;color:#1a1a2e;padding:5px 12px;border-radius:4px 4px 0 0;display:flex;align-items:center;gap:8px;border-bottom:2px solid #1a1a2e;"><span style="font-size:9pt;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;">Property Type &amp; Intended Use</span></div><table style="width:100%;border-collapse:collapse;border-top:none;border-bottom:1.5px solid #1a1a2e;border-radius:0;">' +
           '<tr><td style="padding:5px 10px;width:38%;font-weight:600;color:#444;font-size:9.5pt;border-bottom:1px solid #eef2f8;">Property Type</td><td style="padding:5px 10px;font-size:9.5pt;color:#1a1a2e;border-bottom:1px solid #eef2f8;">' + propType + '</td></tr>' +
           purposeRows +
           '</table></div>';
@@ -4442,8 +4442,9 @@ resetForm = function() {
       </div>
 
       <div class="section">
-        <div class="section-head"><div class="section-num">10</div><h3>Purpose of Valuation</h3></div>
+        <div class="section-head"><div class="section-num">10</div><h3>Intended Use of Report</h3></div>
         <div class="section-body">
+          <p style="font-size:12px;color:var(--grey);margin:0 0 10px;line-height:1.5;">The use to which the Intended User will put the valuation, as agreed in the Scope of Work (IVS 2025).</p>
           <div class="check-grid" id="purposeGrid">
             <div class="check-item checked" onclick="togglePurpose(this)" data-full="To provide a valuation of the property for Mortgage Security purposes">CMV for Mortgage</div>
             <div class="check-item" onclick="togglePurpose(this)" data-full="To provide a valuation of the property for sale purposes">CMV for Sale</div>
