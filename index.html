@@ -1936,7 +1936,7 @@ Address: ${document.getElementById("c_client_addr").value||"—"}
 Borrower: ${document.getElementById("c_borrower").value||"—"}
 Email: ${document.getElementById("c_email").value||"—"}
 
-REPORT TO: ${document.getElementById("c_report_name").value||"—"} | ${document.getElementById("c_report_addr").value||"—"}
+REPORT ADDRESSED TO: ${document.getElementById("c_report_name").value||"—"} | ${document.getElementById("c_report_addr").value||"—"}
 INTENDED USER: ${getIntendedUser()||"—"}
 
 TERMS OF ENGAGEMENT: ${document.getElementById("c_toe_sel")?.value === "other" ? document.getElementById("c_toe_name")?.value||"—" : document.getElementById("c_client_name")?.value||"—"}
@@ -2287,7 +2287,7 @@ Address:              ${clientAd}
 Borrower:             ${borrower}
 Email:                ${email}
 
-REPORT TO
+REPORT ADDRESSED TO
 ─────────────────────────────────────
 Name:                 ${reptNm}
 Address:              ${reptAd}
@@ -3217,7 +3217,7 @@ function printForm() {
         row('Address', v('c_client_addr'))
       ])}
 
-      ${section(4, 'Address Report To', [
+      ${section(4, 'Report Addressed To', [
         row('Name', v('c_report_name')),
         row('Address', v('c_report_addr')),
         row('Intended User', getIntendedUser())
@@ -3591,7 +3591,7 @@ function refreshIntendedUserDisplay() {
   const disp = document.getElementById('c_iu_display_name');
   if (!sel || !disp || sel.value === 'other') return;
   const name = (document.getElementById('c_report_name')?.value || '').trim();
-  disp.textContent     = name || '— enter Report To name above —';
+  disp.textContent     = name || '— enter Report Addressed To name above —';
   disp.style.fontStyle = name ? 'normal' : 'italic';
   disp.style.color     = name ? 'var(--black)' : 'var(--grey,#888)';
 }
@@ -4266,7 +4266,7 @@ resetForm = function() {
       </div>
 
       <div class="section">
-        <div class="section-head"><div class="section-num">4</div><h3>Address Report To</h3></div>
+        <div class="section-head"><div class="section-num">4</div><h3>Report Addressed To</h3></div>
         <div class="section-body">
           <div class="field no-print">
             <label>Quick Fill</label>
@@ -4298,7 +4298,7 @@ resetForm = function() {
           <div class="field">
             <label style="font-weight:800;color:var(--navy);">Intended User</label>
             <select id="c_iu_sel" onchange="handleIntendedUser(this.value)" onclick="handleIntendedUser(this.value)" style="margin-top:4px;">
-              <option value="report" selected>Same as Report To</option>
+              <option value="report" selected>Same as Report Addressed To</option>
               <option value="other">Other — enter name</option>
             </select>
             <div id="c_iu_display" style="margin-top:4px;">
