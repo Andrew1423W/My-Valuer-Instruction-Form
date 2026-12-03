@@ -952,8 +952,8 @@ async function saveJobToSharePoint() {
       AppointmentName:  v('c_appt_name'),
       AppointmentPhone: v('c_appt_phone'),
       DueDate:          v('c_due_date'),
-      MarketFee:        v('c_fee1'),
-      InsuranceFee:     v('c_fee2'),
+      MarketFee:        v('c_fee1').replace(/,/g, ''),
+      InsuranceFee:     v('c_fee2').replace(/,/g, ''),
       ValuationNotes:   v('c_valn_notes'),
       LandValue:        v('c_rv_land'),
       CapitalValue:     v('c_rv_cv'),
@@ -1135,7 +1135,8 @@ function mirrorQuoteFee() {
   if (!q || !f1) return;
   if (f1.value.trim() === '' || f1.value === _lastQuoteFeeCopy) {
     f1.value = q.value;
-    _lastQuoteFeeCopy = q.value;
+    formatMoneyField(f1);
+    _lastQuoteFeeCopy = f1.value;
     if (typeof calcFee === 'function') calcFee();
   }
 }
@@ -1519,6 +1520,7 @@ function applyJobFields(fields) {
     const blurbBox = document.getElementById('purposeBlurb');
     if (blurb && fields.Purpose) { blurb.value = fields.Purpose; if (blurbBox) blurbBox.style.display = 'block'; }
   }
+  formatMoneyFields();
   calcFee();
 }
 
@@ -1752,11 +1754,38 @@ function toggleCheck(cb) {
   cb.closest(".check-item").classList.toggle("checked", cb.checked);
 }
 
+// Parse a money input value to a number, ignoring any thousands separators
+// (so "5,000.50" -> 5000.5). Use this everywhere a fee field is read.
+function money(v) {
+  return parseFloat(String(v == null ? '' : v).replace(/,/g, '')) || 0;
+}
+// Format a money input field in place with thousands separators, e.g. 5000 -> "5,000".
+// Keeps any decimals the user typed and a trailing "." while typing.
+function formatMoneyField(el) {
+  if (!el) return;
+  let v = String(el.value).replace(/[^0-9.]/g, '');
+  if (v === '') { el.value = ''; return; }
+  const hadDot = v.indexOf('.') !== -1;
+  let [intPart, ...rest] = v.split('.');
+  let dec = rest.join('');
+  intPart = intPart.replace(/^0+(?=\d)/, '');
+  const intFmt = intPart ? Number(intPart).toLocaleString('en-NZ') : '0';
+  el.value = hadDot ? intFmt + '.' + dec : intFmt;
+}
+// Format the three money fields from their current (possibly programmatic) values.
+function formatMoneyFields() {
+  ['c_quote_fee', 'c_fee1', 'c_fee2'].forEach(id => formatMoneyField(document.getElementById(id)));
+}
+// Re-format a money field when the user leaves it.
+document.addEventListener('focusout', function (e) {
+  if (e.target && ['c_quote_fee', 'c_fee1', 'c_fee2'].includes(e.target.id)) formatMoneyField(e.target);
+});
+
 function calcFee() {
   const f1El = document.getElementById("c_fee1");
   const f2El = document.getElementById("c_fee2");
-  const f1 = f1El ? (parseFloat(f1El.value)||0) : 0;
-  const f2 = f2El ? (parseFloat(f2El.value)||0) : 0;
+  const f1 = f1El ? money(f1El.value) : 0;
+  const f2 = f2El ? money(f2El.value) : 0;
   const total = (f1+f2)*1.15;
   const tot = document.getElementById("c_total");
   if (tot) tot.textContent = "$" + total.toLocaleString("en-NZ",{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -1909,10 +1938,10 @@ function getChecked(gridId) {
 }
 
 function buildPrompt() {
-  const f1 = parseFloat(document.getElementById("c_fee1").value)||0;
-  const f2 = parseFloat(document.getElementById("c_fee2").value)||0;
-  const gst = ((f1+f2)*0.15).toFixed(2);
-  const total = ((f1+f2)*1.15).toFixed(2);
+  const f1 = money(document.getElementById("c_fee1").value);
+  const f2 = money(document.getElementById("c_fee2").value);
+  const gst = fmtMoney((f1+f2)*0.15);
+  const total = fmtMoney((f1+f2)*1.15);
   const titles = [1,2,3,4,5,6].map(n=>document.getElementById("c_title"+n).value).filter(Boolean).join(", ");
   return `You are the AI assistant for My Valuer Limited, a registered valuation firm at 2 Pandora Road, Napier (Phone: 06 835 3350). Generate a clean, professional ValuePro job entry summary. Format under clear headings. Include a one-sentence SCOPE NOTE at the top. Never refer to PINZ — always NZIV.
 
@@ -1942,7 +1971,7 @@ TERMS OF ENGAGEMENT: ${document.getElementById("c_toe_sel")?.value === "other" ?
 Appointment: ${document.getElementById("c_appt_name").value||"—"} | Ph: ${document.getElementById("c_appt_phone").value||"—"} | ${(document.getElementById("c_appt_date").value ? new Date(document.getElementById("c_appt_date").value).toLocaleDateString('en-NZ',{weekday:'short',day:'numeric',month:'short',year:'numeric'}) + (document.getElementById("c_appt_time").value ? ' at ' + document.getElementById("c_appt_time").value : '') : "—")}
 Due Date: ${document.getElementById("c_due_date").value||"—"}
 
-FEES: Market Report: $${f1.toFixed(2)} excl GST | Insurance: $${f2.toFixed(2)} excl GST | GST: $${gst} | TOTAL: $${total} incl GST
+FEES: Market Report: $${fmtMoney(f1)} excl GST | Insurance: $${fmtMoney(f2)} excl GST | GST: $${gst} | TOTAL: $${total} incl GST
 Council File: ${document.getElementById("c_council_file").value} | Mileage: ${document.getElementById("c_mileage").value||"0"} km
 
 PROPERTY TYPE: ${getChecked("propTypeGrid")||"Not selected"}
@@ -1994,9 +2023,9 @@ function switchOutput(mode) {
 }
 
 function buildEmailPrompt() {
-  const f1 = parseFloat(document.getElementById("c_fee1").value)||0;
-  const f2 = parseFloat(document.getElementById("c_fee2").value)||0;
-  const total = ((f1+f2)*1.15).toFixed(2);
+  const f1 = money(document.getElementById("c_fee1").value);
+  const f2 = money(document.getElementById("c_fee2").value);
+  const total = fmtMoney((f1+f2)*1.15);
 
   return `You are a professional assistant for My Valuer Limited, a registered NZIV valuation firm in Napier, New Zealand.
 
@@ -2017,8 +2046,8 @@ Appointment: ${document.getElementById("c_appt_name").value||"—"} | ${document
 Due Date: ${document.getElementById("c_due_date").value||"—"}
 Property Type: ${document.querySelector("#propTypeGrid .check-item.checked")?.textContent||"—"}
 Intended Use: ${document.querySelector("#purposeGrid .check-item.checked")?.textContent||"—"}
-Market Report Fee: $${f1.toFixed(2)} excl GST
-Insurance Fee: $${f2.toFixed(2)} excl GST
+Market Report Fee: $${fmtMoney(f1)} excl GST
+Insurance Fee: $${fmtMoney(f2)} excl GST
 Total incl GST: $${total}
 Valuation Notes: ${document.getElementById("c_valn_notes").value||"None"}
 Title References: ${[1,2,3,4,5,6].map(n=>document.getElementById("c_title"+n).value).filter(Boolean).join(", ")||"—"}`;
@@ -2237,10 +2266,10 @@ function buildValueProSummary() {
   const dueDate = document.getElementById("c_due_date").value || "—";
   const propType= document.querySelector("#propTypeGrid .check-item.checked")?.textContent?.trim() || "—";
   const purpose = getChecked("purposeGrid") || "—";
-  const f1      = parseFloat(document.getElementById("c_fee1").value)||0;
-  const f2      = parseFloat(document.getElementById("c_fee2").value)||0;
-  const gst     = ((f1+f2)*0.15).toFixed(2);
-  const total   = ((f1+f2)*1.15).toFixed(2);
+  const f1      = money(document.getElementById("c_fee1").value);
+  const f2      = money(document.getElementById("c_fee2").value);
+  const gst     = fmtMoney((f1+f2)*0.15);
+  const total   = fmtMoney((f1+f2)*1.15);
   const council = document.getElementById("c_council_file").value || "No";
   const mileage = document.getElementById("c_mileage").value || "0";
   const notes   = document.getElementById("c_valn_notes").value || "None";
@@ -2305,8 +2334,8 @@ ${purpose}
 
 FEES
 ─────────────────────────────────────
-Market Report Fee:    $${f1.toFixed(2)} excl GST
-Insurance Fee:        $${f2.toFixed(2)} excl GST
+Market Report Fee:    $${fmtMoney(f1)} excl GST
+Insurance Fee:        $${fmtMoney(f2)} excl GST
 GST:                  $${gst}
 Total incl GST:       $${total}
 Council File:         ${council}
@@ -2360,8 +2389,8 @@ function buildEmailHTML() {
   const apptDate   = v('c_appt_date');
   const apptTime   = v('c_appt_time');
   const apptStr    = apptDate ? new Date(apptDate).toLocaleDateString('en-NZ',{weekday:'long',day:'numeric',month:'long',year:'numeric'}) + (apptTime ? ' at ' + apptTime : '') : '';
-  const f1         = parseFloat(v('c_fee1'))||0;
-  const f2         = parseFloat(v('c_fee2'))||0;
+  const f1         = money(v('c_fee1'));
+  const f2         = money(v('c_fee2'));
   const gst        = (f1+f2)*0.15;
   const total      = (f1+f2)*1.15;
   const council    = v('c_council_file');
@@ -2455,10 +2484,10 @@ function buildEmailPlain() {
   const apptDate  = v('c_appt_date');
   const apptTime  = v('c_appt_time');
   const apptStr   = apptDate ? new Date(apptDate).toLocaleDateString('en-NZ',{weekday:'long',day:'numeric',month:'long',year:'numeric'}) + (apptTime ? ' at ' + apptTime : '') : '';
-  const f1        = parseFloat(v('c_fee1'))||0;
-  const f2        = parseFloat(v('c_fee2'))||0;
-  const gst       = ((f1+f2)*0.15).toFixed(2);
-  const total     = ((f1+f2)*1.15).toFixed(2);
+  const f1        = money(v('c_fee1'));
+  const f2        = money(v('c_fee2'));
+  const gst       = fmtMoney((f1+f2)*0.15);
+  const total     = fmtMoney((f1+f2)*1.15);
   const council   = v('c_council_file');
   const mileage   = v('c_mileage');
   const titles    = v('c_fee_titles');
@@ -2909,12 +2938,12 @@ async function sendEmailFromPreview() {
 function buildQuoteEmailText() {
   const prop       = document.getElementById("c_prop_addr").value || "";
   const client     = document.getElementById("c_client_name").value || "Client";
-  const quoteFee   = parseFloat(document.getElementById("c_quote_fee").value)||0;
+  const quoteFee   = money(document.getElementById("c_quote_fee").value);
   const quoteExpiry= document.getElementById("c_quote_expiry").value;
   const sender     = getSenderName();
   const senderEmail= getSenderEmail();
-  const gst        = (quoteFee * 0.15).toFixed(2);
-  const total      = (quoteFee * 1.15).toFixed(2);
+  const gst        = fmtMoney(quoteFee * 0.15);
+  const total      = fmtMoney(quoteFee * 1.15);
   const expiryStr  = quoteExpiry ? new Date(quoteExpiry).toLocaleDateString("en-NZ",{day:"numeric",month:"long",year:"numeric"}) : "14 days from today";
   const purpose    = getChecked("purposeGrid") || "Valuation services as discussed";
   const sep        = "─".repeat(36);
@@ -2940,7 +2969,7 @@ ${purpose}
 ${sep}
 FEE PROPOSAL
 ${sep}
-Professional Fee:     $${quoteFee.toFixed(2)} excl. GST
+Professional Fee:     $${fmtMoney(quoteFee)} excl. GST
 GST (15%):            $${gst}
 Total incl. GST:      $${total}
 
@@ -2965,7 +2994,7 @@ function openQuoteEmail() {
     alert("Please enter a valid Client email address before sending a quote.");
     return;
   }
-  const quoteFee    = parseFloat(document.getElementById("c_quote_fee").value)||0;
+  const quoteFee    = money(document.getElementById("c_quote_fee").value);
   const quoteExpiry = document.getElementById("c_quote_expiry").value;
   const sender      = getSenderName();
   const senderEmail = getSenderEmail();
@@ -3093,10 +3122,10 @@ function printForm() {
   const dueDateStr = dueDate ? new Date(dueDate).toLocaleDateString('en-NZ',{day:'numeric',month:'long',year:'numeric'}) : '';
 
   // Fees
-  const f1    = parseFloat(v('c_fee1'))||0;
-  const f2    = parseFloat(v('c_fee2'))||0;
-  const gst   = ((f1+f2)*0.15).toFixed(2);
-  const total = ((f1+f2)*1.15).toFixed(2);
+  const f1    = money(v('c_fee1'));
+  const f2    = money(v('c_fee2'));
+  const gst   = fmtMoney((f1+f2)*0.15);
+  const total = fmtMoney((f1+f2)*1.15);
 
   // Purpose
   const purpose = getChecked('purposeGrid') || '';
@@ -3109,7 +3138,7 @@ function printForm() {
 
   // Quote
   const isQuote   = document.getElementById('c_is_quote')?.checked;
-  const quoteFee  = parseFloat(v('c_quote_fee'))||0;
+  const quoteFee  = money(v('c_quote_fee'));
   const quoteExp  = v('c_quote_expiry');
   const quoteExpStr = quoteExp ? new Date(quoteExp).toLocaleDateString('en-NZ',{day:'numeric',month:'long',year:'numeric'}) : '';
 
@@ -3186,7 +3215,7 @@ function printForm() {
 
   ${isQuote ? `<div style="background:#fff8e1;border:2px solid #c8a44a;border-radius:6px;padding:8px 14px;margin-bottom:16px;break-inside:avoid;">
     <div style="font-size:10pt;font-weight:800;color:#5a3e00;">⚡ QUOTE</div>
-    <div style="font-size:9pt;color:#5a3e00;margin-top:2px;">Fee: $${quoteFee.toFixed(2)} excl. GST &nbsp;|&nbsp; Valid until: ${quoteExpStr}</div>
+    <div style="font-size:9pt;color:#5a3e00;margin-top:2px;">Fee: $${fmtMoney(quoteFee)} excl. GST &nbsp;|&nbsp; Valid until: ${quoteExpStr}</div>
   </div>` : ''}
 
   <!-- Two column layout -->
@@ -3240,7 +3269,7 @@ function printForm() {
         // purposeLabel and addlLabel available from outer scope
         const purposeBlurbVal = v('c_purpose_blurb') || purposeLabel;
         const addlBlurbVal = v('c_additional_purpose_blurb') || addlLabel;
-        const addlFeeVal = v('c_additional_fee') ? '$' + parseFloat(v('c_additional_fee')).toFixed(2) + ' excl. GST' : '&nbsp;';
+        const addlFeeVal = v('c_additional_fee') ? '$' + fmtMoney(v('c_additional_fee')) + ' excl. GST' : '&nbsp;';
 
         let purposeRows = '';
         // Use the selected tab name as the row label
@@ -3258,11 +3287,11 @@ function printForm() {
       ${(function(){
         const addlFee = getAdditionalPurpose() && v('c_additional_fee') ? parseFloat(v('c_additional_fee')) : 0;
         const feeRows = [
-          { label: purposeLabel || 'Market Report Fee',  val: f1 ? f1.toFixed(2) : '',   suffix: 'excl. GST' },
-          { label: addlLabel || 'Additional Fee',      val: f2 ? f2.toFixed(2) : '',   suffix: 'excl. GST' },
-          getAdditionalPurpose() ? { label: 'Additional Fee', val: addlFee ? addlFee.toFixed(2) : '', suffix: 'excl. GST' } : null,
-          { label: 'GST (15%)',          val: (f1||f2||addlFee) ? ((f1+f2+addlFee)*0.15).toFixed(2) : '', suffix: '' },
-          { label: 'TOTAL incl. GST',    val: (f1||f2||addlFee) ? ((f1+f2+addlFee)*1.15).toFixed(2) : '', suffix: '', bold: true },
+          { label: purposeLabel || 'Market Report Fee',  val: f1 ? fmtMoney(f1) : '',   suffix: 'excl. GST' },
+          { label: addlLabel || 'Additional Fee',      val: f2 ? fmtMoney(f2) : '',   suffix: 'excl. GST' },
+          getAdditionalPurpose() ? { label: 'Additional Fee', val: addlFee ? fmtMoney(addlFee) : '', suffix: 'excl. GST' } : null,
+          { label: 'GST (15%)',          val: (f1||f2||addlFee) ? fmtMoney((f1+f2+addlFee)*0.15) : '', suffix: '' },
+          { label: 'TOTAL incl. GST',    val: (f1||f2||addlFee) ? fmtMoney((f1+f2+addlFee)*1.15) : '', suffix: '', bold: true },
           { label: 'Council File',       val: v('c_council_file') || '', suffix: '', plain: true },
           { label: 'Mileage',            val: v('c_mileage') ? v('c_mileage') + ' km' : '', suffix: '', plain: true },
           { label: 'Titles',             val: v('c_fee_titles') || '', suffix: '', plain: true },
@@ -3797,7 +3826,7 @@ function loadDraft(id) {
   // Restore additional client emails
   (draft.data['_clientEmails'] || []).forEach(em => addClientEmail(em));
 
-
+  formatMoneyFields();
   calcFee();
   closeDraftPanel();
   window.scrollTo({top:0, behavior:'smooth'});
@@ -3939,6 +3968,7 @@ function applyFormData(data) {
   if (emailBox) emailBox.innerHTML = '';
   (data['_clientEmails'] || []).forEach(em => addClientEmail(em));
   if (typeof refreshDeliveryDisplays === 'function') refreshDeliveryDisplays();
+  formatMoneyFields();
   calcFee();
 }
 
@@ -4404,7 +4434,7 @@ resetForm = function() {
 
           <div id="quoteFields" style="display:none;">
             <div class="row3">
-              <div class="field"><label>Quote Fee (excl. GST)</label><div class="money-wrap"><span class="money-sign">$</span><input type="number" id="c_quote_fee" placeholder="0.00" step="0.01"/></div></div>
+              <div class="field"><label>Quote Fee (excl. GST)</label><div class="money-wrap"><span class="money-sign">$</span><input type="text" inputmode="decimal" id="c_quote_fee" placeholder="0.00"/></div></div>
               <div class="field"><label>Quote Expiry Date</label><input type="date" id="c_quote_expiry"/></div>
               <div class="field"></div>
             </div>
@@ -4472,7 +4502,7 @@ resetForm = function() {
           </div>
           <div style="margin-top:10px;">
             <div class="row2">
-              <div class="field"><label>Fee for this valuation (excl. GST)</label><div class="money-wrap"><span class="money-sign">$</span><input type="number" id="c_fee1" placeholder="0.00" step="0.01" oninput="calcFee()"/></div></div>
+              <div class="field"><label>Fee for this valuation (excl. GST)</label><div class="money-wrap"><span class="money-sign">$</span><input type="text" inputmode="decimal" id="c_fee1" placeholder="0.00" oninput="calcFee()"/></div></div>
               <div class="field"></div>
             </div>
           </div>
@@ -4523,7 +4553,7 @@ resetForm = function() {
             </div>
             <div style="margin-top:10px;">
               <div class="row2">
-                <div class="field"><label>Fee for this additional valuation (excl. GST)</label><div class="money-wrap"><span class="money-sign">$</span><input type="number" id="c_fee2" placeholder="0.00" step="0.01" oninput="calcFee()"/></div></div>
+                <div class="field"><label>Fee for this additional valuation (excl. GST)</label><div class="money-wrap"><span class="money-sign">$</span><input type="text" inputmode="decimal" id="c_fee2" placeholder="0.00" oninput="calcFee()"/></div></div>
                 <div class="field"></div>
               </div>
             </div>
