@@ -2432,6 +2432,7 @@ function buildEmailHTML() {
     + sec('Intended Use of Report', [row(purposeLabel||'Purpose',purposeBlurb), addlLabel?row(addlLabel,addlBlurb):''])
     + sec('Instructor', [row('Name',instNm),row('Phone',instPh)])
     + sec('Client', [row('Name',client),row('Email',clientEm),row('Phone',clientPh),row('Borrower',borrower),row('Address',clientAd)])
+    + sec('Report Addressed To', [row('Intended User',v('c_report_name')),row('Address',v('c_report_addr'))])
     + sec('Terms, Report & Invoice Delivery', [row('Terms of Engagement',fmtD(toeD)),row('Report To',fmtD(rptD)),row('Invoice To',fmtD(invD))])
     + ((apptNm||apptStr) ? sec('Appointment',[row('Contact',apptNm),row('Phone',apptPh),row('Date & Time',apptStr)]) : '')
     + ((f1||f2) ? '<div style="margin-bottom:20px;"><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:'+B+';border-bottom:2px solid '+B+';padding-bottom:5px;margin-bottom:10px;">Valuation Fee</div><table style="width:100%;border-collapse:collapse;">'
@@ -2581,6 +2582,18 @@ function buildEmailPlain() {
   if (borrower) lines.push(pad('Borrower', borrower));
   if (clientAd) lines.push(pad('Address', clientAd));
   lines.push('');
+
+  // REPORT ADDRESSED TO
+  const reportName = v('c_report_name');
+  const reportAddr = v('c_report_addr');
+  if (reportName || reportAddr) {
+    lines.push(div);
+    lines.push('REPORT ADDRESSED TO');
+    lines.push(div);
+    if (reportName) lines.push(pad('Intended User', reportName));
+    if (reportAddr) lines.push(pad('Address', reportAddr));
+    lines.push('');
+  }
 
   // TERMS, REPORT & INVOICE
   lines.push(div);
@@ -2994,6 +3007,8 @@ function openQuoteEmail() {
     alert("Please enter a valid Client email address before sending a quote.");
     return;
   }
+  const reportName  = document.getElementById("c_report_name").value || "";
+  const reportAddr  = document.getElementById("c_report_addr").value || "";
   const quoteFee    = money(document.getElementById("c_quote_fee").value);
   const quoteExpiry = document.getElementById("c_quote_expiry").value;
   const sender      = getSenderName();
@@ -3012,6 +3027,7 @@ function openQuoteEmail() {
     "Dear " + (instructorFirstName() || client || "Client") + ",\n\n" +
     "Thank you for your enquiry. Please find below our fee proposal for the following property.\n\n" +
     "PROPERTY\n" + prop + "\n\n" +
+    (reportName ? "REPORT ADDRESSED TO\n" + reportName + (reportAddr ? "\n" + reportAddr : "") + "\n\n" : "") +
     "SCOPE OF WORK\n" + purpose + "\n\n" +
     "FEE PROPOSAL\n" +
     "Professional Fee (excl. GST): $" + fmtMoney(quoteFee) + "\n" +
@@ -3031,6 +3047,7 @@ function openQuoteEmail() {
     "Dear " + (instructorFirstName() || client || "Client") + ",\n\n" +
     "Thank you for your enquiry. Please find below our fee proposal for the following property.\n\n" +
     "PROPERTY\n" + prop + "\n\n" +
+    (reportName ? "REPORT ADDRESSED TO\n" + reportName + (reportAddr ? "\n" + reportAddr : "") + "\n\n" : "") +
     "SCOPE OF WORK\n" + purpose + "\n\n" +
     "FEE PROPOSAL\n" +
     "Professional Fee (excl. GST): $" + fmtMoney(quoteFee) + "\n" +
@@ -3056,6 +3073,12 @@ function openQuoteEmail() {
       '<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#2d6a9f;margin-bottom:3px;">Property</div>' +
       '<div style="font-size:15px;font-weight:700;color:#0e1c35;">' + _escAttr(prop) + '</div>' +
     '</div>' +
+    (reportName ?
+      '<div style="background:#f0f5fb;border:1.5px solid #7DA7D9;border-radius:8px;padding:12px 16px;margin-bottom:20px;">' +
+        '<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#2d6a9f;margin-bottom:3px;">Report Addressed To</div>' +
+        '<div style="font-size:15px;font-weight:700;color:#0e1c35;">' + _escAttr(reportName) + '</div>' +
+        (reportAddr ? '<div style="font-size:12px;color:#6b7280;margin-top:2px;">' + _escAttr(reportAddr) + '</div>' : '') +
+      '</div>' : '') +
     '<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#2d6a9f;border-bottom:2px solid #7DA7D9;padding-bottom:5px;margin-bottom:8px;">Scope of Work</div>' +
     '<p style="font-size:14px;color:#1f2733;line-height:1.6;margin:0 0 22px;">' + _escAttr(purpose) + '</p>' +
     '<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#2d6a9f;border-bottom:2px solid #7DA7D9;padding-bottom:5px;margin-bottom:6px;">Fee Proposal</div>' +
